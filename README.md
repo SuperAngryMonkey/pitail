@@ -160,23 +160,7 @@ https://modclouddownloadprod.blob.core.windows.net/shared/mod-rndis-driver-windo
 
 ## Changelog
 
-### v2.4
-- **E-paper install hardened** — `install_epaper.sh` rewritten to be resilient (no hard-exit on best-effort steps), venv now created with `--system-site-packages` so apt-installed lgpio/gpiozero are visible, added rpi-lgpio shim, explicit per-module verification. Added `fix_epaper.sh` for existing installs.
-- **USB OTG fixed** — installer now sets `dtoverlay=dwc2,dr_mode=peripheral` and strips the stock image's conflicting host-mode lines (the real reason USB gadget mode wouldn't enumerate on the Pi Zero 2 W). Added `fix_usb.sh` for existing installs.
-- **Hotspot rewritten using hostapd + dnsmasq** — NetworkManager's hotspot does not reliably enter AP mode on the Pi Zero 2 W (brcmfmac chip); hostapd talks to the driver directly and works
-- Watchdog now hands wlan0 between NetworkManager (client) and hostapd (AP) cleanly
-- Manual hotspot start/stop in the web UI uses the same hostapd path
-- Added `fix_hotspot.sh` to convert an existing install without a full reinstall
-
-### v2.0
-- Added PiSugar 3 battery integration (disabled by default)
-- Battery page: gauge, voltage, charge state, auto-shutdown, charge protection, RTC sync, button mapping
-- Settings: hardware integration toggle (PiSugar on/off)
-- Dashboard: battery card when PiSugar enabled
-- Navigation: Battery link appears only when PiSugar enabled
-
-### v1.0
-- Initial release: WiFi management, Tailscale, auto-hotspot, USB OTG
+See [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ---
 
