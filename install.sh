@@ -227,7 +227,7 @@ if command -v tailscale &>/dev/null; then
   success "Tailscale already installed: $TS_VERSION"
 else
   info "Tailscale not found — installing…"
-  if ping -c1 -W3 8.8.8.8 &>/dev/null; then
+  if ping -c1 -W3 1.1.1.1 &>/dev/null; then
     curl -fsSL https://tailscale.com/install.sh | sh
     systemctl enable tailscaled
     systemctl start tailscaled || true
