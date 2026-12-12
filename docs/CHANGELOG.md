@@ -2,6 +2,12 @@
 
 Format loosely follows Keep a Changelog 1.1. Moved here from README.md on 2026-12-09.
 
+## Unreleased
+
+- **Password storage:** salted PBKDF2-HMAC-SHA256 (600,000 iterations) replaces unsalted SHA-256. Existing hashes are accepted once and upgraded on successful login. `pitail.conf` is now written atomically with mode `0600`.
+- **Forced password change:** logging in with the default `pitail` password blocks everything except Settings until it is changed; `pitail` is rejected as a new password.
+- **Fixed:** `templates/settings.html` was missing an `{% endblock %}`, so the Settings page failed to render.
+
 ## v2.4 — 2026-06-05
 
 - **E-paper install hardened:** `install_epaper.sh` no longer hard-exits on best-effort steps. The venv uses `--system-site-packages` so the apt-installed lgpio and gpiozero are visible. Added an rpi-lgpio shim and per-module checks, plus `fix_epaper.sh` for existing installs.

@@ -13,7 +13,7 @@
 
 ## Open
 
-- The default credentials (`admin` / `pitail`) and the default hotspot password (`pitail123`) are fixed values in the installer. Changing them is up to the user; see `docs/SECURITY.md`.
+- The default web password (`pitail`) is now forced to change on first login. The default hotspot password (`pitail123`) is still a fixed value in the installer, and changing it is up to the user; see `docs/SECURITY.md`.
 - Nothing else is in progress.
 
 ## Where to look

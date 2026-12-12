@@ -57,7 +57,15 @@ sudo reboot   # required for USB OTG
 | Username | `admin` |
 | Password | `pitail` |
 
-**Change immediately** after first login via Settings.
+You are **forced to change the default password** on first login: every page except Settings is blocked until you do, and `pitail` is rejected as a new password.
+
+### Security notes
+
+- Passwords are stored as salted PBKDF2-HMAC-SHA256 (600,000 iterations, random 16-byte salt) in `pitail.conf`, which is written with mode `0600`.
+- Installs from before this change hold an unsalted SHA-256 hash. It is accepted once, and upgraded to PBKDF2 on that login.
+- Login takes a fraction of a second on a Pi Zero 2 W because of the iteration count.
+- The hotspot password (`pitail123`) is separate and is **not** forced to change — change it under Settings.
+- The UI is plain HTTP on every interface; see [docs/SECURITY.md](docs/SECURITY.md).
 
 ---
 

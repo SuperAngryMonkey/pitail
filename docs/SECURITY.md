@@ -8,14 +8,14 @@
 | Hotspot `PiTail-Setup` | `pitail123` |
 
 Both are the same on every install, so anyone who has read the README knows them.
-- Change the web login under Settings on first login.
+- The web login is forced to change on first login: until the default password is replaced, every page except Settings is blocked.
 - Change the hotspot password under Settings → hotspot.
 
 Until both are changed, anyone in WiFi range during hotspot mode can join the hotspot and log in.
 
 ## Secrets and where they live
 
-- **Web credentials:** in `pitail.conf` on the Pi (auto-generated, not in git).
+- **Web credentials:** in `pitail.conf` on the Pi (auto-generated, mode `0600`, not in git). The password is stored as salted PBKDF2-HMAC-SHA256 (600,000 iterations); older unsalted SHA-256 hashes are accepted once and upgraded on login.
 - **Tailscale auth key:** pasted into the UI and stored by `tailscaled`, not by PiTail.
 
 ## Network exposure
