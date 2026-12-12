@@ -12,6 +12,7 @@ import socket
 import subprocess
 import threading
 import hashlib
+import hmac
 import secrets
 from functools import wraps
 from flask import (Flask, render_template, request, redirect, url_for,
@@ -23,9 +24,12 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("PITAIL_SECRET", secrets.token_hex(32))
 
 CONFIG_FILE = os.path.join(os.path.dirname(__file__), "pitail.conf")
+DEFAULT_PASSWORD = "pitail"
+PBKDF2_ITERATIONS = 600_000
 DEFAULT_CONFIG = {
     "username": "admin",
-    "password_hash": hashlib.sha256(b"pitail").hexdigest(),
+    # Legacy unsalted SHA-256 (no "password_salt"); upgraded to PBKDF2 on first login.
+    "password_hash": hashlib.sha256(DEFAULT_PASSWORD.encode()).hexdigest(),
     "device_name": "pitail",
     "adhoc_ssid": "PiTail-Setup",
     "adhoc_ip": "192.168.50.1",
@@ -47,15 +51,43 @@ def load_config():
 
 
 def save_config(cfg):
+    # Write to a private temp file and rename, so the config (which holds the
+    # password hash) is never world-readable and never half-written.
     with _config_lock:
-        with open(CONFIG_FILE, "w") as f:
+        tmp = CONFIG_FILE + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
             json.dump(cfg, f, indent=2)
+        os.replace(tmp, CONFIG_FILE)
 
 
 # ─── Auth ─────────────────────────────────────────────────────────────────────
 
 def hash_password(pw):
-    return hashlib.sha256(pw.encode()).hexdigest()
+    """Return the config fields for a salted PBKDF2-HMAC-SHA256 hash of pw."""
+    salt = os.urandom(16)
+    dk = hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, PBKDF2_ITERATIONS)
+    return {
+        "password_hash": dk.hex(),
+        "password_salt": salt.hex(),
+        "password_iterations": PBKDF2_ITERATIONS,
+    }
+
+
+def verify_password(pw, cfg):
+    """Check pw against the stored hash.
+
+    Returns (ok, needs_upgrade). Configs without a salt hold a legacy unsalted
+    SHA-256 hash; those verify once and are flagged for upgrade to PBKDF2.
+    """
+    stored = cfg.get("password_hash", "")
+    salt_hex = cfg.get("password_salt")
+    if not salt_hex:
+        legacy = hashlib.sha256(pw.encode()).hexdigest()
+        return hmac.compare_digest(legacy, stored), True
+    iterations = int(cfg.get("password_iterations", PBKDF2_ITERATIONS))
+    dk = hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt_hex), iterations)
+    return hmac.compare_digest(dk.hex(), stored), iterations < PBKDF2_ITERATIONS
 
 
 def login_required(f):
@@ -63,6 +95,13 @@ def login_required(f):
     def decorated(*args, **kwargs):
         if not session.get("logged_in"):
             return redirect(url_for("login", next=request.path))
+        # Default password still in use: nothing works until it is changed.
+        if (session.get("must_change_password")
+                and request.endpoint != "settings_page"):
+            if request.path.startswith("/api/"):
+                return jsonify({"ok": False,
+                                "msg": "Change the default password first."}), 403
+            return redirect(url_for("settings_page"))
         return f(*args, **kwargs)
     return decorated
 
@@ -381,9 +420,14 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "")
         password = request.form.get("password", "")
-        if (username == cfg["username"] and
-                hash_password(password) == cfg["password_hash"]):
+        ok, needs_upgrade = verify_password(password, cfg)
+        if username == cfg["username"] and ok:
+            if needs_upgrade:
+                cfg.update(hash_password(password))
+                save_config(cfg)
+            session.clear()
             session["logged_in"] = True
+            session["must_change_password"] = (password == DEFAULT_PASSWORD)
             session.permanent = True
             next_url = request.args.get("next") or url_for("index")
             return redirect(next_url)
@@ -650,22 +694,31 @@ def api_pisugar_cmd():
 def settings_page():
     cfg = load_config()
     msg = None
+    forced = session.get("must_change_password", False)
+    if forced:
+        msg = ("error", "You are using the default password. "
+                        "Set a new one below to continue.")
     if request.method == "POST":
         action = request.form.get("action")
+        if forced and action != "change_password":
+            return redirect(url_for("settings_page"))
 
         if action == "change_password":
             current = request.form.get("current_password", "")
             new_pw  = request.form.get("new_password", "")
             confirm = request.form.get("confirm_password", "")
-            if hash_password(current) != cfg["password_hash"]:
+            if not verify_password(current, cfg)[0]:
                 msg = ("error", "Current password incorrect.")
             elif new_pw != confirm:
                 msg = ("error", "New passwords do not match.")
             elif len(new_pw) < 6:
                 msg = ("error", "Password must be at least 6 characters.")
+            elif new_pw == DEFAULT_PASSWORD:
+                msg = ("error", "Choose a password other than the default.")
             else:
-                cfg["password_hash"] = hash_password(new_pw)
+                cfg.update(hash_password(new_pw))
                 save_config(cfg)
+                session["must_change_password"] = False
                 msg = ("success", "Password changed successfully.")
 
         elif action == "change_username":
